@@ -68,3 +68,10 @@ Claude Desktop / MCP host config:
 ```bash
 python tests/test_engine.py
 ```
+
+## Live web app (GitHub Pages)
+
+A browser-only build of the same verification engine (Tesseract.js, no backend):
+**https://rogerwtrimble-tech.github.io/treasurey-abv/**
+
+Source: `docs/index.html`. All OCR runs client-side; no images leave the browser.

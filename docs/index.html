@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TTB LabelCheck — Label Verification Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root{
+    --paper:#FAFAF7; --card:#FFFFFF; --ink:#1B2A41; --muted:#5A6472;
+    --rule:#D8D3C4; --manila:#F1EBDA;
+    --pass:#1E6B3C; --review:#946B00; --fail:#9E2B25;
+    --pass-bg:#EAF4ED; --review-bg:#F7F1DF; --fail-bg:#F9ECEA;
+    --focus:#2C5FB3;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:17px}
+  body{font-family:'Public Sans',system-ui,sans-serif;background:var(--paper);color:var(--ink);line-height:1.5}
+  a{color:var(--focus)}
+  .bar{background:var(--ink);color:#fff;padding:.45rem 1.25rem;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase}
+  header{border-bottom:3px solid var(--ink);background:var(--card);padding:1.6rem 1.25rem 1.3rem}
+  .wrap{max-width:1060px;margin:0 auto}
+  h1{font-size:1.85rem;font-weight:800;letter-spacing:-.01em}
+  header p{color:var(--muted);max-width:48rem;margin-top:.35rem}
+  main{padding:1.5rem 1.25rem 4rem}
+  .grid{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:1.5rem;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1.5px solid var(--ink);box-shadow:4px 4px 0 var(--rule)}
+  .card h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.1em;background:var(--manila);border-bottom:1.5px solid var(--ink);padding:.6rem .9rem}
+  .card .inner{padding:1rem .9rem 1.1rem}
+  label{display:block;font-weight:700;font-size:.82rem;margin:.8rem 0 .25rem}
+  label:first-child{margin-top:0}
+  label .opt{font-weight:400;color:var(--muted)}
+  input[type=text],input[type=number]{width:100%;padding:.55rem .6rem;border:1.5px solid var(--ink);font:inherit;background:#fff}
+  input:focus,button:focus,.dropzone:focus{outline:3px solid var(--focus);outline-offset:2px}
+  .dropzone{border:2px dashed var(--ink);background:var(--manila);padding:1.1rem .9rem;text-align:center;cursor:pointer;margin-top:1rem}
+  .dropzone strong{display:block}
+  .dropzone small{color:var(--muted)}
+  .filelist{font-size:.82rem;margin-top:.5rem;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+  .btn{display:block;width:100%;margin-top:1.1rem;padding:.85rem;background:var(--ink);color:#fff;border:0;font:inherit;font-weight:800;font-size:1.05rem;cursor:pointer;letter-spacing:.02em}
+  .btn:hover{background:#0F1B2D}
+  .btn[disabled]{background:var(--muted);cursor:wait}
+  .samples{margin-top:.9rem;font-size:.82rem;color:var(--muted)}
+  .samples button{background:none;border:0;color:var(--focus);text-decoration:underline;cursor:pointer;font:inherit;font-size:.82rem;padding:0}
+  .status{font-size:.85rem;color:var(--muted);margin-top:.6rem;min-height:1.3rem;font-family:'IBM Plex Mono',monospace}
+  .empty{padding:3rem 1rem;text-align:center;color:var(--muted)}
+  .report{border-bottom:1.5px solid var(--rule);padding:1.1rem .9rem 1.3rem;position:relative}
+  .report:last-child{border-bottom:0}
+  .rephead{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap}
+  .rephead .name{font-weight:800;font-size:1.05rem}
+  .rephead .meta{font-size:.78rem;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+  .stamp{font-weight:800;letter-spacing:.14em;font-size:1.05rem;padding:.3rem .8rem;border:3px double currentColor;transform:rotate(-3deg);display:inline-block}
+  .stamp.PASS{color:var(--pass);background:var(--pass-bg)}
+  .stamp.REVIEW{color:var(--review);background:var(--review-bg)}
+  .stamp.FAIL{color:var(--fail);background:var(--fail-bg)}
+  table{width:100%;border-collapse:collapse;margin-top:.9rem;font-size:.86rem}
+  th{text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:.3rem .4rem}
+  td{padding:.45rem .4rem;border-bottom:1px solid var(--rule);vertical-align:top}
+  td.f{font-weight:700;white-space:nowrap}
+  .pill{font-size:.7rem;font-weight:800;letter-spacing:.06em;padding:.1rem .45rem;border:1.5px solid currentColor}
+  .pill.PASS{color:var(--pass)} .pill.REVIEW{color:var(--review)} .pill.FAIL{color:var(--fail)}
+  .note{color:var(--muted);font-size:.8rem}
+  details{margin-top:.7rem}
+  summary{cursor:pointer;font-size:.8rem;color:var(--muted)}
+  .ocr{font-family:'IBM Plex Mono',monospace;font-size:.74rem;background:var(--manila);border:1px solid var(--rule);padding:.6rem;margin-top:.4rem;white-space:pre-wrap;max-height:10rem;overflow:auto}
+  .summary{display:flex;gap:.6rem;padding:.8rem .9rem;border-bottom:1.5px solid var(--ink);background:var(--manila);font-size:.85rem;flex-wrap:wrap}
+  .summary span{font-weight:800}
+  footer{border-top:1.5px solid var(--rule);color:var(--muted);font-size:.78rem;padding:1rem 1.25rem;text-align:center}
+  @media (prefers-reduced-motion: no-preference){
+    .report{animation:drop .25s ease-out}
+    @keyframes drop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  }
+</style>
+</head>
+<body>
+<div class="bar">Prototype · Proof of concept · Not connected to COLA · No data leaves your browser</div>
+<header><div class="wrap">
+  <h1>TTB LabelCheck</h1>
+  <p>Verify alcohol beverage label images against the application of record. Each field is stamped <strong>PASS</strong>, <strong>REVIEW</strong> (your judgment needed), or <strong>FAIL</strong>. OCR runs locally in your browser.</p>
+</div></header>
+
+<main class="wrap">
+<div class="grid">
+  <section class="card" aria-labelledby="apph">
+    <h2 id="apph">1 · Application of record</h2>
+    <div class="inner">
+      <label for="brand">Brand name</label>
+      <input type="text" id="brand" placeholder="e.g. OLD TOM DISTILLERY" autocomplete="off">
+      <label for="ctype">Class / type <span class="opt">(optional)</span></label>
+      <input type="text" id="ctype" placeholder="e.g. Kentucky Straight Bourbon Whiskey" autocomplete="off">
+      <label for="abv">Alcohol content, % Alc./Vol. <span class="opt">(optional)</span></label>
+      <input type="number" id="abv" step="0.1" min="0" max="99" placeholder="e.g. 45">
+      <label for="net">Net contents <span class="opt">(optional)</span></label>
+      <input type="text" id="net" placeholder="e.g. 750 mL" autocomplete="off">
+
+      <div class="dropzone" id="drop" tabindex="0" role="button" aria-label="Add label images">
+        <strong>2 · Add label image(s)</strong>
+        <small>Click, or drop files here. Add several for a batch.</small>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+      </div>
+      <div class="filelist" id="filelist">No images added yet.</div>
+
+      <button class="btn" id="run" disabled>Check labels</button>
+      <div class="status" id="status"></div>
+
+      <div class="samples">Try a bundled sample:
+        <button data-s="old_tom_bourbon">compliant bourbon</button> ·
+        <button data-s="coastal_pine_gin">gin (2 violations)</button> ·
+        <button data-s="silver_creek_wine">wine (no warning)</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="resh" aria-live="polite">
+    <h2 id="resh">3 · Results</h2>
+    <div class="summary" id="summary" hidden></div>
+    <div id="results"><div class="empty">Results appear here. FAIL items are listed first so you can triage immediately.</div></div>
+  </section>
+</div>
+</main>
+<footer>Government warning checked verbatim per 27 CFR Part 16, including the all-caps “GOVERNMENT WARNING:” prefix. Prototype — verdicts are advisory; the agent decides.</footer>
+
+<script>
+"use strict";
+/* ============ verification engine (port of labelcheck/engine.py) ============ */
+const WARN_PREFIX = "GOVERNMENT WARNING:";
+const WARN_BODY = "(1) According to the Surgeon General, women should not drink alcoholic beverages during pregnancy because of the risk of birth defects. (2) Consumption of alcoholic beverages impairs your ability to drive a car or operate machinery, and may cause health problems.";
+const EXACT = 97, REVIEW = 80;
+const ML = {ml:1, milliliter:1, milliliters:1, cl:10, l:1000, liter:1000, liters:1000, oz:29.5735, "fl oz":29.5735};
+
+const squash = t => t.replace(/\s+/g, " ").trim();
+const norm   = t => squash(t.toUpperCase().replace(/[^A-Z0-9% ]+/g, " "));
+
+function levSim(a, b){ // normalized similarity 0..100
+  const m=a.length, n=b.length;
+  if(!m||!n) return 0;
+  let prev=new Array(n+1), cur=new Array(n+1);
+  for(let j=0;j<=n;j++) prev[j]=j;
+  for(let i=1;i<=m;i++){
+    cur[0]=i;
+    for(let j=1;j<=n;j++)
+      cur[j]=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    [prev,cur]=[cur,prev];
+  }
+  return 100*(1-prev[n]/Math.max(m,n));
+}
+function partialRatio(needle, hay){ // best window match, like rapidfuzz partial_ratio
+  if(!needle) return 0;
+  if(hay.includes(needle)) return 100;
+  const L=needle.length;
+  if(hay.length<=L) return levSim(needle, hay);
+  let best=0, step=Math.max(1, Math.floor(L/4));
+  for(let i=0;i+L<=hay.length;i+=step){
+    const s=levSim(needle, hay.slice(i, i+L));
+    if(s>best){best=s; if(best>=100) break;}
+  }
+  return best;
+}
+
+function checkText(field, expected, ocr){
+  const score = partialRatio(norm(expected), norm(ocr));
+  if(score>=EXACT)  return {field, status:"PASS", expected, score, note:""};
+  if(score>=REVIEW) return {field, status:"REVIEW", expected, score, note:"Close but inexact match (casing/punctuation variance) — agent judgment required."};
+  return {field, status:"FAIL", expected, score, note:"Field not found on label."};
+}
+function parseABV(t){
+  const up=t.toUpperCase();
+  for(const re of [/(\d{1,2}(?:[.,]\d{1,2})?)\s*%\s*ALC/, /ALC[^0-9]{0,12}(\d{1,2}(?:[.,]\d{1,2})?)\s*%/, /(\d{1,2}(?:[.,]\d{1,2})?)\s*%\s*(?:ALCOHOL|BY\s+VOL|VOL)/]){
+    const m=up.match(re); if(m) return parseFloat(m[1].replace(",","."));
+  } return null;
+}
+function checkABV(exp, ocr){
+  const f=parseABV(ocr);
+  if(f===null)  return {field:"alcohol_content", status:"FAIL", expected:exp+"%", score:null, note:"No alcohol content detected on label."};
+  if(Math.abs(f-exp)<1e-9) return {field:"alcohol_content", status:"PASS", expected:exp+"%", found:f+"%", score:100, note:""};
+  return {field:"alcohol_content", status:"FAIL", expected:exp+"%", found:f+"%", score:0, note:`Label states ${f}% but application states ${exp}%.`};
+}
+function parseNet(t){
+  const m=t.toUpperCase().replace(/ML/g," ML ").match(/(\d+(?:[.,]\d+)?)\s*(FL\s*OZ|ML|CL|L|LITERS?|MILLILITERS?|OZ)\b/);
+  if(!m) return null;
+  const unit=m[2].toLowerCase().replace(/\s+/g," ").trim();
+  return parseFloat(m[1].replace(",","."))*(ML[unit]??NaN);
+}
+function checkNet(exp, ocr){
+  const e=parseNet(exp), f=parseNet(ocr);
+  if(e===null) return {field:"net_contents", status:"REVIEW", expected:exp, score:null, note:"Could not parse application net-contents value."};
+  if(f===null) return {field:"net_contents", status:"FAIL", expected:exp, score:null, note:"No net contents detected on label."};
+  if(Math.abs(f-e)<0.5) return {field:"net_contents", status:"PASS", expected:exp, found:f+" mL", score:100, note:""};
+  return {field:"net_contents", status:"FAIL", expected:exp, found:f+" mL", score:0, note:"Net contents on label do not equal application value."};
+}
+function checkWarning(ocr){
+  const s=squash(ocr);
+  const prefixCaps=s.includes(WARN_PREFIX);
+  const prefixAny=/government\s+warning\s*:/i.test(s);
+  const body=partialRatio(norm(WARN_BODY), norm(s));
+  const exp=WARN_PREFIX+" …";
+  if(!prefixAny)  return {field:"government_warning", status:"FAIL", expected:exp, score:body, note:"Government warning statement is missing."};
+  if(!prefixCaps) return {field:"government_warning", status:"FAIL", expected:exp, found:"non-capitalized prefix", score:body, note:"“GOVERNMENT WARNING:” must appear in capital letters (found mixed case)."};
+  if(body>=EXACT)  return {field:"government_warning", status:"PASS", expected:exp, found:"verbatim statement", score:body, note:""};
+  if(body>=REVIEW) return {field:"government_warning", status:"REVIEW", expected:exp, found:"near-verbatim statement", score:body, note:"Warning text deviates slightly from the mandated wording (or OCR noise) — verify manually."};
+  return {field:"government_warning", status:"FAIL", expected:exp, found:"altered statement", score:body, note:"Warning wording does not match the mandated statement."};
+}
+function verifyText(ocr, app){
+  const fields=[];
+  if(app.brand) fields.push(checkText("brand_name", app.brand, ocr));
+  if(app.ctype) fields.push(checkText("class_type", app.ctype, ocr));
+  if(app.abv!==null && !Number.isNaN(app.abv)) fields.push(checkABV(app.abv, ocr));
+  if(app.net)   fields.push(checkNet(app.net, ocr));
+  fields.push(checkWarning(ocr));
+  const st=fields.map(f=>f.status);
+  const overall=st.includes("FAIL")?"FAIL":st.includes("REVIEW")?"REVIEW":"PASS";
+  return {overall, fields, ocr_excerpt:squash(ocr).slice(0,800)};
+}
+
+/* ============ UI wiring ============ */
+const $=id=>document.getElementById(id);
+let files=[], worker=null;
+
+function renderFiles(){
+  $("filelist").textContent = files.length ? files.map(f=>f.name).join("  ·  ") : "No images added yet.";
+  $("run").disabled = files.length===0;
+  $("run").textContent = files.length>1 ? `Check ${files.length} labels (batch)` : "Check labels";
+}
+$("drop").addEventListener("click", ()=>$("file").click());
+$("drop").addEventListener("keydown", e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click();}});
+$("file").addEventListener("change", e=>{files=[...files, ...e.target.files]; renderFiles();});
+$("drop").addEventListener("dragover", e=>e.preventDefault());
+$("drop").addEventListener("drop", e=>{e.preventDefault(); files=[...files, ...e.dataTransfer.files]; renderFiles();});
+
+const SAMPLE_APPS={
+  old_tom_bourbon:{brand:"OLD TOM DISTILLERY", ctype:"Kentucky Straight Bourbon Whiskey", abv:"45", net:"750 mL"},
+  coastal_pine_gin:{brand:"COASTAL PINE", ctype:"Distilled Gin", abv:"44", net:"750 mL"},
+  silver_creek_wine:{brand:"SILVER CREEK VINEYARDS", ctype:"Pinot Noir", abv:"13.5", net:"750 mL"},
+};
+document.querySelectorAll(".samples button").forEach(b=>b.addEventListener("click", async ()=>{
+  const s=b.dataset.s, a=SAMPLE_APPS[s];
+  $("brand").value=a.brand; $("ctype").value=a.ctype; $("abv").value=a.abv; $("net").value=a.net;
+  $("status").textContent="Loading sample image…";
+  try{
+    const blob=await (await fetch(`samples/${s}.png`)).blob();
+    files=[new File([blob], s+".png", {type:"image/png"})];
+    renderFiles(); $("status").textContent="Sample loaded — press “Check labels”.";
+  }catch(e){ $("status").textContent="Could not load the sample image."; }
+}));
+
+async function getWorker(){
+  if(worker) return worker;
+  $("status").textContent="Loading OCR engine (first run only)…";
+  worker = await Tesseract.createWorker("eng");
+  return worker;
+}
+
+$("run").addEventListener("click", async ()=>{
+  const app={brand:$("brand").value.trim(), ctype:$("ctype").value.trim(),
+             abv:$("abv").value===""?null:parseFloat($("abv").value), net:$("net").value.trim()};
+  if(!app.brand){ $("status").textContent="Enter the brand name from the application first."; $("brand").focus(); return; }
+  $("run").disabled=true;
+  const reports=[];
+  try{
+    const w=await getWorker();
+    for(let i=0;i<files.length;i++){
+      $("status").textContent=`Reading label ${i+1} of ${files.length}: ${files[i].name}`;
+      const t0=performance.now();
+      const {data}=await w.recognize(files[i]);
+      const rep=verifyText(data.text||"", app);
+      rep.name=files[i].name; rep.ms=Math.round(performance.now()-t0);
+      reports.push(rep);
+    }
+  }catch(err){
+    $("status").textContent="OCR failed: "+err.message; $("run").disabled=false; return;
+  }
+  const order={FAIL:0, REVIEW:1, PASS:2};
+  reports.sort((a,b)=>order[a.overall]-order[b.overall]);
+  renderReports(reports);
+  $("status").textContent="Done."; $("run").disabled=false;
+  files=[]; renderFiles();
+});
+
+function esc(t){return String(t??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function renderReports(reports){
+  const counts={PASS:0,REVIEW:0,FAIL:0};
+  reports.forEach(r=>counts[r.overall]++);
+  const sum=$("summary");
+  sum.hidden=false;
+  sum.innerHTML=`<div>Checked <span>${reports.length}</span> label${reports.length>1?"s":""}:</div>
+    <div style="color:var(--fail)"><span>${counts.FAIL}</span> FAIL</div>
+    <div style="color:var(--review)"><span>${counts.REVIEW}</span> REVIEW</div>
+    <div style="color:var(--pass)"><span>${counts.PASS}</span> PASS</div>`;
+  $("results").innerHTML=reports.map(r=>`
+    <article class="report">
+      <div class="rephead">
+        <div><div class="name">${esc(r.name)}</div><div class="meta">processed in ${r.ms} ms</div></div>
+        <span class="stamp ${r.overall}">${r.overall}</span>
+      </div>
+      <table><thead><tr><th>Field</th><th>Result</th><th>Expected</th><th>Found / note</th></tr></thead><tbody>
+      ${r.fields.map(f=>`<tr>
+        <td class="f">${esc(f.field.replace(/_/g," "))}</td>
+        <td><span class="pill ${f.status}">${f.status}</span>${f.score!=null?` <span class="note">${Math.round(f.score)}</span>`:""}</td>
+        <td>${esc(f.expected)}</td>
+        <td>${f.found?esc(f.found)+(f.note?" — ":""):""}<span class="note">${esc(f.note||"")}</span></td>
+      </tr>`).join("")}
+      </tbody></table>
+      <details><summary>OCR text excerpt</summary><div class="ocr">${esc(r.ocr_excerpt)}</div></details>
+    </article>`).join("");
+}
+</script>
+</body>
+</html>
